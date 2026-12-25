@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import app.intervaltimer.R
 import app.intervaltimer.receiver.TimerActionReceiver
@@ -117,12 +118,17 @@ class TimerNotifications(private val context: Context) {
     }
 
     /**
-     * Non-ongoing alert notification posted each time a round completes. Uses a fresh tag per
-     * completion (while cancelling the previous tag) so smartwatch bridges treat every round as a
-     * new alert without piling up stale items in the shade.
+     * Non-ongoing alert notification posted each time a round completes (and on repeated pulses
+     * when configured). Uses a fresh tag per post (while cancelling the previous tag) so smartwatch
+     * bridges treat every post as a new vibration alert without piling up stale items in the shade.
      */
     @Synchronized
-    fun postRoundAlert(event: RoundCompletedEvent, wakeScreen: Boolean, alerting: Boolean) {
+    fun postRoundAlert(
+        event: RoundCompletedEvent,
+        wakeScreen: Boolean,
+        alerting: Boolean,
+        pulse: Int = 1,
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -130,8 +136,8 @@ class TimerNotifications(private val context: Context) {
         }
         val manager = NotificationManagerCompat.from(context)
         lastAlertTag?.let { manager.cancel(it, ID_ALERT) }
-        val tag = "round_${event.id}"
-        manager.notify(tag, ID_ALERT, buildRoundAlert(event, wakeScreen, alerting))
+        val tag = "round_${event.id}_p$pulse"
+        manager.notify(tag, ID_ALERT, buildRoundAlert(event, wakeScreen && pulse == 1, alerting, pulse))
         lastAlertTag = tag
     }
 
@@ -143,7 +149,7 @@ class TimerNotifications(private val context: Context) {
         manager.cancel(ID_ALERT)
     }
 
-    /** Sends a one-shot non-ongoing notification so the user can verify smartwatch mirroring. */
+    /** Sends a one-shot non-ongoing notification (with RemoteInput) to test watch push & reply. */
     @Synchronized
     fun postTestAlert(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -154,49 +160,88 @@ class TimerNotifications(private val context: Context) {
         val manager = NotificationManagerCompat.from(context)
         lastTestTag?.let { manager.cancel(it, ID_TEST_ALERT) }
         val tag = "test_${SystemClock.elapsedRealtime()}"
+        val reply = watchReplyAction()
         val notification = alertBaseBuilder()
             .setContentTitle(context.getString(R.string.notif_test_title))
             .setContentText(context.getString(R.string.notif_test_text))
             .setContentIntent(openApp())
+            .addAction(reply)
+            .extend(NotificationCompat.WearableExtender().addAction(reply))
             .build()
         manager.notify(tag, ID_TEST_ALERT, notification)
         lastTestTag = tag
         return true
     }
 
-    private fun buildRoundAlert(event: RoundCompletedEvent, wakeScreen: Boolean, alerting: Boolean): Notification {
+    @Synchronized
+    fun cancelTestAlert() {
+        val manager = NotificationManagerCompat.from(context)
+        lastTestTag?.let { manager.cancel(it, ID_TEST_ALERT) }
+        lastTestTag = null
+    }
+
+    private fun buildRoundAlert(
+        event: RoundCompletedEvent,
+        wakeScreen: Boolean,
+        alerting: Boolean,
+        pulse: Int,
+    ): Notification {
         val res = context.resources
         val duration = DurationFormat.label(res, event.totalMs)
+        val repeatSuffix = if (pulse > 1) res.getString(R.string.notif_repeat_suffix, pulse) else ""
+        val reply = watchReplyAction()
         val builder = alertBaseBuilder()
+            .extend(NotificationCompat.WearableExtender().addAction(reply))
         if (event.autoContinued) {
             builder
                 .setContentTitle(res.getString(R.string.notif_auto_done_title, event.completedRound))
-                .setContentText(res.getString(R.string.notif_auto_done_text, duration, event.completedRound + 1))
+                .setContentText(res.getString(R.string.notif_auto_done_text, duration, event.completedRound + 1) + repeatSuffix)
                 .setContentIntent(openApp())
+                .addAction(reply)
                 .addAction(R.drawable.ic_stop, res.getString(R.string.action_stop), action(TimerActionReceiver.ACTION_STOP))
         } else {
             val screen = alertScreen()
             builder
                 .setContentTitle(res.getString(R.string.notif_done_title, event.completedRound))
-                .setContentText(res.getString(R.string.notif_done_text, duration, event.completedRound + 1))
+                .setContentText(res.getString(R.string.notif_done_text, duration, event.completedRound + 1) + repeatSuffix)
                 .setContentIntent(screen)
                 .addAction(R.drawable.ic_replay, res.getString(R.string.action_reset), action(TimerActionReceiver.ACTION_RESTART))
+                .addAction(reply)
             if (wakeScreen) {
                 // Lights up the screen with AlarmActivity when locked; a heads-up otherwise.
                 builder.setFullScreenIntent(screen, true)
             }
             if (alerting) {
                 builder.addAction(R.drawable.ic_notifications_off, res.getString(R.string.action_silence), action(TimerActionReceiver.ACTION_SILENCE))
+            } else {
+                builder.addAction(R.drawable.ic_stop, res.getString(R.string.action_stop), action(TimerActionReceiver.ACTION_STOP))
             }
-            builder.addAction(R.drawable.ic_stop, res.getString(R.string.action_stop), action(TimerActionReceiver.ACTION_STOP))
         }
         return builder.build()
+    }
+
+    private fun watchReplyAction(): NotificationCompat.Action {
+        val res = context.resources
+        val remoteInput = RemoteInput.Builder(TimerActionReceiver.EXTRA_WATCH_REPLY)
+            .setLabel(res.getString(R.string.action_watch_reply_hint))
+            .setChoices(arrayOf(res.getString(R.string.action_reset), res.getString(R.string.action_stop)))
+            .build()
+        return NotificationCompat.Action.Builder(
+            R.drawable.ic_replay,
+            res.getString(R.string.action_watch_reply),
+            TimerActionReceiver.watchReplyPendingIntent(context),
+        )
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedReplies(true)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .build()
     }
 
     private fun alertBaseBuilder() = NotificationCompat.Builder(context, CHANNEL_ALERT)
         .setSmallIcon(R.drawable.ic_stat_timer)
         .setColor(ContextCompat.getColor(context, R.color.brand_red))
-        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setPriority(NotificationCompat.PRIORITY_MAX)
         .setOngoing(false)
         .setAutoCancel(true)

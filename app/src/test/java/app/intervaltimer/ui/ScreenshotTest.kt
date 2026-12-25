@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import app.intervaltimer.settings.AlertSettings
+import app.intervaltimer.settings.PushRepeatMode
 import app.intervaltimer.settings.VibrationMode
 import app.intervaltimer.system.SystemStatus
 import app.intervaltimer.timer.DurationEntry
@@ -104,7 +105,16 @@ class ScreenshotTest {
 
     @Test
     fun settings_watchMode_light() = snap(TALL_PHONE) {
-        Settings(SettingsUiState(alert = AlertSettings(mode = VibrationMode.NONE, wakeScreen = false, autoRepeat = true)))
+        Settings(
+            SettingsUiState(
+                alert = AlertSettings(
+                    mode = VibrationMode.NONE,
+                    wakeScreen = false,
+                    autoRepeat = true,
+                    pushRepeat = PushRepeatMode.BURST,
+                ),
+            ),
+        )
     }
 
     private fun snap(device: DeviceConfig, content: @Composable () -> Unit) {
@@ -122,6 +132,7 @@ class ScreenshotTest {
         onModeChange = {},
         onCountChange = {},
         onAutoRepeatChange = {},
+        onPushRepeatChange = {},
         onWakeScreenChange = {},
         onSoundChange = {},
         onPreview = {},
@@ -136,6 +147,6 @@ class ScreenshotTest {
     private companion object {
         val PHONE = DeviceConfig.PIXEL_5
         val SMALL_PHONE = DeviceConfig.NEXUS_5
-        val TALL_PHONE = DeviceConfig.PIXEL_5.copy(screenHeight = 4700)
+        val TALL_PHONE = DeviceConfig.PIXEL_5.copy(screenHeight = 5200)
     }
 }

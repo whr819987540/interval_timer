@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.intervaltimer.R
+import app.intervaltimer.settings.PushRepeatMode
 import app.intervaltimer.settings.VibrationMode
 import app.intervaltimer.timer.TimerState
 import app.intervaltimer.ui.alert.FinishedPanel
@@ -141,7 +142,8 @@ fun TimerScreen(
                     is TimerState.Finished -> CenteredScrollBox(Modifier.fillMaxSize()) {
                         FinishedPanel(
                             state = timer,
-                            continuousAlert = state.alert.mode == VibrationMode.CONTINUOUS,
+                            continuousAlert = state.alert.mode == VibrationMode.CONTINUOUS ||
+                                state.alert.pushRepeat == PushRepeatMode.CONTINUOUS,
                             onReset = { onEvent(TimerEvent.Restart) },
                             onSilence = { onEvent(TimerEvent.Silence) },
                             onStop = { onEvent(TimerEvent.Stop) },

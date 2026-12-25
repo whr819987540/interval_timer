@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.intervaltimer.appContainer
+import app.intervaltimer.settings.PushRepeatMode
 import app.intervaltimer.settings.VibrationMode
 import app.intervaltimer.timer.TimerState
 import app.intervaltimer.ui.alert.AlertScreen
@@ -37,7 +38,8 @@ class AlarmActivity : ComponentActivity() {
                 if (finished != null) {
                     AlertScreen(
                         state = finished,
-                        continuousAlert = alert.mode == VibrationMode.CONTINUOUS,
+                        continuousAlert = alert.mode == VibrationMode.CONTINUOUS ||
+                            alert.pushRepeat == PushRepeatMode.CONTINUOUS,
                         onReset = controller::restart,
                         onSilence = controller::silence,
                         onStop = controller::stop,

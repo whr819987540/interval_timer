@@ -8,12 +8,14 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.intervaltimer.appContainer
+import app.intervaltimer.settings.PushRepeatMode
 import app.intervaltimer.settings.VibrationMode
 import app.intervaltimer.timer.RoundCompletedEvent
 import app.intervaltimer.timer.TimerState
@@ -36,6 +38,8 @@ class TimerService : Service() {
     private var lastHandledEventId = 0L
     private var countdownJob: Job? = null
     private var autoSilenceJob: Job? = null
+    private var pushRepeatJob: Job? = null
+    private var pushWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -95,19 +99,24 @@ class TimerService : Service() {
 
     private fun onRoundCompleted(event: RoundCompletedEvent?) {
         if (event == null) {
+            stopPushRepeat()
             container.notifications.cancelRoundAlert()
             if (container.controller.state.value !is TimerState.Finished) stopAlert()
             return
         }
         if (event.id == lastHandledEventId) return
         lastHandledEventId = event.id
+        stopAlert()
         val settings = container.settings.alert.value
+        val alerting = !event.autoContinued && settings.hasOngoingManualAlert
         container.notifications.postRoundAlert(
             event = event,
             wakeScreen = settings.wakeScreen,
-            alerting = !event.autoContinued && settings.hasPhoneOutput,
+            alerting = alerting,
+            pulse = 1,
         )
         startAlert(autoContinued = event.autoContinued)
+        startPushRepeat(event, alerting)
     }
 
     /**
@@ -163,20 +172,81 @@ class TimerService : Service() {
         if (autoContinued) {
             autoSilenceJob = scope.launch {
                 delay(Alerter.durationMs(settings.vibrationCount))
-                stopAlert()
+                stopPhoneAlert()
             }
         } else if (settings.mode != VibrationMode.CONTINUOUS) {
             autoSilenceJob = scope.launch {
                 delay(Alerter.durationMs(settings.vibrationCount))
+                stopPhoneAlert()
+                if (pushRepeatJob?.isActive != true) container.controller.silence()
+            }
+        }
+    }
+
+    private fun startPushRepeat(event: RoundCompletedEvent, alerting: Boolean) {
+        stopPushRepeat()
+        val settings = container.settings.alert.value
+        val totalPushes = when (settings.pushRepeat) {
+            PushRepeatMode.ONCE -> 1
+            PushRepeatMode.BURST -> BURST_PUSH_COUNT
+            PushRepeatMode.CONTINUOUS -> if (event.autoContinued) BURST_PUSH_COUNT else MAX_CONTINUOUS_PUSH_COUNT
+        }
+        if (totalPushes <= 1) return
+
+        // Keep CPU awake between repeated pushes while the phone screen is off.
+        val timeoutMs = totalPushes * PUSH_REPEAT_INTERVAL_MS + PUSH_WAKE_LOCK_SLACK_MS
+        val powerManager = getSystemService(PowerManager::class.java)
+        pushWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IntervalTimer:pushRepeat").apply {
+            setReferenceCounted(false)
+            acquire(timeoutMs)
+        }
+        pushRepeatJob = scope.launch {
+            try {
+                for (pulse in 2..totalPushes) {
+                    delay(PUSH_REPEAT_INTERVAL_MS)
+                    val current = container.controller.state.value
+                    val keepGoing = if (event.autoContinued) {
+                        current is TimerState.Running
+                    } else {
+                        current is TimerState.Finished && current.alerting
+                    }
+                    if (!keepGoing) break
+                    container.notifications.postRoundAlert(
+                        event = event,
+                        wakeScreen = false,
+                        alerting = alerting,
+                        pulse = pulse,
+                    )
+                }
+            } finally {
+                releasePushWakeLock()
+            }
+            if (!event.autoContinued && !container.alerter.isActive) {
                 container.controller.silence()
             }
         }
     }
 
-    private fun stopAlert() {
+    private fun stopPhoneAlert() {
         autoSilenceJob?.cancel()
         autoSilenceJob = null
         container.alerter.stop()
+    }
+
+    private fun stopPushRepeat() {
+        pushRepeatJob?.cancel()
+        pushRepeatJob = null
+        releasePushWakeLock()
+    }
+
+    private fun releasePushWakeLock() {
+        pushWakeLock?.takeIf { it.isHeld }?.release()
+        pushWakeLock = null
+    }
+
+    private fun stopAlert() {
+        stopPhoneAlert()
+        stopPushRepeat()
     }
 
     private fun shutDown() {
@@ -188,6 +258,10 @@ class TimerService : Service() {
 
     companion object {
         private const val TAG = "TimerService"
+        private const val PUSH_REPEAT_INTERVAL_MS = 4_000L
+        private const val PUSH_WAKE_LOCK_SLACK_MS = 5_000L
+        private const val BURST_PUSH_COUNT = 3
+        private const val MAX_CONTINUOUS_PUSH_COUNT = 30
 
         @Volatile
         var isRunning = false

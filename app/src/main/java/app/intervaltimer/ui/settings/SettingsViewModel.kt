@@ -10,6 +10,7 @@ import app.intervaltimer.appContainer
 import app.intervaltimer.service.Alerter
 import app.intervaltimer.service.TimerNotifications
 import app.intervaltimer.settings.AlertSettings
+import app.intervaltimer.settings.PushRepeatMode
 import app.intervaltimer.settings.SettingsRepository
 import app.intervaltimer.settings.VibrationMode
 import app.intervaltimer.system.SystemChecks
@@ -55,6 +56,8 @@ class SettingsViewModel(
     fun changeCount(delta: Int) = settings.updateAlert { it.copy(vibrationCount = it.vibrationCount + delta) }
 
     fun setAutoRepeat(enabled: Boolean) = settings.updateAlert { it.copy(autoRepeat = enabled) }
+
+    fun setPushRepeat(mode: PushRepeatMode) = settings.updateAlert { it.copy(pushRepeat = mode) }
 
     fun setWakeScreen(enabled: Boolean) = settings.updateAlert { it.copy(wakeScreen = enabled) }
 

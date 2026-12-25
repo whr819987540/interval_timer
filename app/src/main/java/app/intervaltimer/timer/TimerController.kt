@@ -72,7 +72,7 @@ class TimerController(
             state = current,
             now = now,
             autoRepeat = alert.autoRepeat,
-            alerting = alert.hasPhoneOutput,
+            alerting = alert.hasOngoingManualAlert,
         )
         if (next == current) return
         _roundCompleted.value = RoundCompletedEvent(

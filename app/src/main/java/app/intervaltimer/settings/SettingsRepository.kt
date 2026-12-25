@@ -17,15 +17,30 @@ enum class VibrationMode {
     CONTINUOUS,
 }
 
+enum class PushRepeatMode {
+    /** Post one notification when a round finishes. */
+    ONCE,
+
+    /** Re-post a fresh notification 3 times (every 4 s) so a mirrored watch vibrates multiple times. */
+    BURST,
+
+    /** Keep re-posting every 4 s (up to a safety cap) until reset/silenced/stopped in manual mode. */
+    CONTINUOUS,
+}
+
 data class AlertSettings(
     val mode: VibrationMode = VibrationMode.COUNT,
     val vibrationCount: Int = DEFAULT_COUNT,
     val sound: Boolean = false,
     val wakeScreen: Boolean = true,
     val autoRepeat: Boolean = false,
+    val pushRepeat: PushRepeatMode = PushRepeatMode.ONCE,
 ) {
     /** Whether the phone itself produces vibration or audio output when time is up. */
     val hasPhoneOutput: Boolean get() = mode != VibrationMode.NONE || sound
+
+    /** Whether a manual-mode completion has an ongoing alert (phone or repeated watch push) to silence. */
+    val hasOngoingManualAlert: Boolean get() = hasPhoneOutput || pushRepeat != PushRepeatMode.ONCE
 
     companion object {
         const val DEFAULT_COUNT = 5
@@ -51,6 +66,7 @@ class SettingsRepository(context: Context) {
             putBoolean(KEY_SOUND, next.sound)
             putBoolean(KEY_WAKE_SCREEN, next.wakeScreen)
             putBoolean(KEY_AUTO_REPEAT, next.autoRepeat)
+            putString(KEY_PUSH_REPEAT, next.pushRepeat.name)
         }
     }
 
@@ -78,6 +94,8 @@ class SettingsRepository(context: Context) {
         sound = prefs.getBoolean(KEY_SOUND, false),
         wakeScreen = prefs.getBoolean(KEY_WAKE_SCREEN, true),
         autoRepeat = prefs.getBoolean(KEY_AUTO_REPEAT, false),
+        pushRepeat = PushRepeatMode.entries.firstOrNull { it.name == prefs.getString(KEY_PUSH_REPEAT, null) }
+            ?: PushRepeatMode.ONCE,
     )
 
     private companion object {
@@ -86,6 +104,7 @@ class SettingsRepository(context: Context) {
         const val KEY_SOUND = "alert_sound"
         const val KEY_WAKE_SCREEN = "wake_screen"
         const val KEY_AUTO_REPEAT = "auto_repeat"
+        const val KEY_PUSH_REPEAT = "push_repeat"
         const val KEY_LAST_DURATION = "last_duration_ms"
         const val KEY_NOTIFICATION_PROMPTED = "notification_prompted"
         const val DEFAULT_DURATION_MS = 5 * 60_000L

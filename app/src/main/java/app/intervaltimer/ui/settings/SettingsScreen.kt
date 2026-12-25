@@ -56,6 +56,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.intervaltimer.BuildConfig
 import app.intervaltimer.R
 import app.intervaltimer.settings.AlertSettings
+import app.intervaltimer.settings.PushRepeatMode
 import app.intervaltimer.settings.VibrationMode
 import app.intervaltimer.system.SystemChecks
 import app.intervaltimer.system.SystemStatus
@@ -78,6 +79,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(f
         onModeChange = viewModel::setMode,
         onCountChange = viewModel::changeCount,
         onAutoRepeatChange = viewModel::setAutoRepeat,
+        onPushRepeatChange = viewModel::setPushRepeat,
         onWakeScreenChange = viewModel::setWakeScreen,
         onSoundChange = viewModel::setSound,
         onPreview = viewModel::preview,
@@ -98,6 +100,7 @@ fun SettingsScreen(
     onModeChange: (VibrationMode) -> Unit,
     onCountChange: (Int) -> Unit,
     onAutoRepeatChange: (Boolean) -> Unit,
+    onPushRepeatChange: (PushRepeatMode) -> Unit,
     onWakeScreenChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
     onPreview: () -> Unit,
@@ -140,6 +143,7 @@ fun SettingsScreen(
                     onModeChange = onModeChange,
                     onCountChange = onCountChange,
                     onAutoRepeatChange = onAutoRepeatChange,
+                    onPushRepeatChange = onPushRepeatChange,
                     onWakeScreenChange = onWakeScreenChange,
                     onSoundChange = onSoundChange,
                     onPreview = onPreview,
@@ -209,6 +213,7 @@ private fun AlertCard(
     onModeChange: (VibrationMode) -> Unit,
     onCountChange: (Int) -> Unit,
     onAutoRepeatChange: (Boolean) -> Unit,
+    onPushRepeatChange: (PushRepeatMode) -> Unit,
     onWakeScreenChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
     onPreview: () -> Unit,
@@ -256,6 +261,39 @@ private fun AlertCard(
             description = R.string.auto_repeat_desc,
             checked = alert.autoRepeat,
             onCheckedChange = onAutoRepeatChange,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(
+            text = stringResource(R.string.push_repeat_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.md),
+        )
+        val pushModes = listOf(
+            PushRepeatMode.ONCE to R.string.push_repeat_once,
+            PushRepeatMode.BURST to R.string.push_repeat_burst,
+            PushRepeatMode.CONTINUOUS to R.string.push_repeat_continuous,
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            pushModes.forEachIndexed { index, (mode, label) ->
+                SegmentedButton(
+                    selected = alert.pushRepeat == mode,
+                    onClick = { onPushRepeatChange(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index, pushModes.size),
+                ) {
+                    Text(stringResource(label), maxLines = 1)
+                }
+            }
+        }
+        val pushDesc = when (alert.pushRepeat) {
+            PushRepeatMode.ONCE -> R.string.push_repeat_once_desc
+            PushRepeatMode.BURST -> R.string.push_repeat_burst_desc
+            PushRepeatMode.CONTINUOUS -> R.string.push_repeat_continuous_desc
+        }
+        Text(
+            text = stringResource(pushDesc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.md),
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SwitchRow(
