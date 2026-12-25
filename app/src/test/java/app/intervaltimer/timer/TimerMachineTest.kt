@@ -42,6 +42,20 @@ class TimerMachineTest {
     }
 
     @Test
+    fun `time up without phone output finishes silently`() {
+        val running = TimerState.Running(total, endAtElapsed = 61_000, round = 2)
+        val finished = TimerMachine.timeUp(running, now = 61_000, autoRepeat = false, alerting = false)
+        assertEquals(TimerState.Finished(total, round = 2, alerting = false), finished)
+    }
+
+    @Test
+    fun `time up with auto repeat immediately begins next round`() {
+        val running = TimerState.Running(total, endAtElapsed = 61_000, round = 3)
+        val next = TimerMachine.timeUp(running, now = 61_200, autoRepeat = true)
+        assertEquals(TimerState.Running(total, endAtElapsed = 121_200, round = 4), next)
+    }
+
+    @Test
     fun `reset after time up starts next round with same duration`() {
         val finished = TimerState.Finished(total, round = 3, alerting = true)
         val next = TimerMachine.restart(finished, now = 5_000)

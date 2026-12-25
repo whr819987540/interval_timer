@@ -77,6 +77,8 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(f
         onBack = onBack,
         onModeChange = viewModel::setMode,
         onCountChange = viewModel::changeCount,
+        onAutoRepeatChange = viewModel::setAutoRepeat,
+        onWakeScreenChange = viewModel::setWakeScreen,
         onSoundChange = viewModel::setSound,
         onPreview = viewModel::preview,
         onFixNotifications = notificationAccess::request,
@@ -95,6 +97,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onModeChange: (VibrationMode) -> Unit,
     onCountChange: (Int) -> Unit,
+    onAutoRepeatChange: (Boolean) -> Unit,
+    onWakeScreenChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
     onPreview: () -> Unit,
     onFixNotifications: () -> Unit,
@@ -131,7 +135,15 @@ fun SettingsScreen(
         ) {
             item(key = "alert_header") { SectionHeader(R.string.section_alert) }
             item(key = "alert_card") {
-                AlertCard(state.alert, onModeChange, onCountChange, onSoundChange, onPreview)
+                AlertCard(
+                    alert = state.alert,
+                    onModeChange = onModeChange,
+                    onCountChange = onCountChange,
+                    onAutoRepeatChange = onAutoRepeatChange,
+                    onWakeScreenChange = onWakeScreenChange,
+                    onSoundChange = onSoundChange,
+                    onPreview = onPreview,
+                )
             }
             item(key = "background_header") { SectionHeader(R.string.section_background) }
             item(key = "background_intro") {
@@ -196,6 +208,8 @@ private fun AlertCard(
     alert: AlertSettings,
     onModeChange: (VibrationMode) -> Unit,
     onCountChange: (Int) -> Unit,
+    onAutoRepeatChange: (Boolean) -> Unit,
+    onWakeScreenChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
     onPreview: () -> Unit,
 ) {
@@ -205,7 +219,11 @@ private fun AlertCard(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.md),
         )
-        val modes = listOf(VibrationMode.COUNT to R.string.mode_count, VibrationMode.CONTINUOUS to R.string.mode_continuous)
+        val modes = listOf(
+            VibrationMode.NONE to R.string.mode_none,
+            VibrationMode.COUNT to R.string.mode_count,
+            VibrationMode.CONTINUOUS to R.string.mode_continuous,
+        )
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             modes.forEachIndexed { index, (mode, label) ->
                 SegmentedButton(
@@ -213,12 +231,17 @@ private fun AlertCard(
                     onClick = { onModeChange(mode) },
                     shape = SegmentedButtonDefaults.itemShape(index, modes.size),
                 ) {
-                    Text(stringResource(label))
+                    Text(stringResource(label), maxLines = 1)
                 }
             }
         }
+        val modeDesc = when (alert.mode) {
+            VibrationMode.NONE -> R.string.mode_none_desc
+            VibrationMode.COUNT -> R.string.mode_count_desc
+            VibrationMode.CONTINUOUS -> R.string.mode_continuous_desc
+        }
         Text(
-            text = stringResource(if (alert.mode == VibrationMode.COUNT) R.string.mode_count_desc else R.string.mode_continuous_desc),
+            text = stringResource(modeDesc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.md),
@@ -228,30 +251,32 @@ private fun AlertCard(
             CountStepper(alert.vibrationCount, onCountChange)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .toggleable(value = alert.sound, role = Role.Switch, onValueChange = onSoundChange),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.sound), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = stringResource(R.string.sound_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(Spacing.lg))
-            // The whole row is the toggle; the switch only mirrors its state.
-            Switch(checked = alert.sound, onCheckedChange = null)
-        }
+        SwitchRow(
+            title = R.string.auto_repeat,
+            description = R.string.auto_repeat_desc,
+            checked = alert.autoRepeat,
+            onCheckedChange = onAutoRepeatChange,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SwitchRow(
+            title = R.string.wake_screen,
+            description = R.string.wake_screen_desc,
+            checked = alert.wakeScreen,
+            onCheckedChange = onWakeScreenChange,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SwitchRow(
+            title = R.string.sound,
+            description = R.string.sound_desc,
+            checked = alert.sound,
+            onCheckedChange = onSoundChange,
+        )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp),
+                .heightIn(min = 64.dp)
+                .padding(vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -263,6 +288,30 @@ private fun AlertCard(
             Spacer(Modifier.width(Spacing.lg))
             OutlinedButton(onClick = onPreview) { Text(stringResource(R.string.preview)) }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: Int, description: Int, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(Spacing.lg))
+        // The whole row is the toggle; the switch only mirrors its state.
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

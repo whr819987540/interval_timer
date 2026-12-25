@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +90,19 @@ fun TimerScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    FilterChip(
+                        selected = state.alert.autoRepeat,
+                        onClick = { onEvent(TimerEvent.ToggleAutoRepeat) },
+                        label = { Text(stringResource(R.string.auto_repeat_short), maxLines = 1) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_repeat),
+                                contentDescription = null,
+                                modifier = Modifier.size(Sizes.iconSm),
+                            )
+                        },
+                        modifier = Modifier.padding(end = Spacing.xs),
+                    )
                     IconButton(onClick = onOpenSettings) {
                         Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings))
                     }
@@ -123,7 +137,7 @@ fun TimerScreen(
             ) { timer ->
                 when (timer) {
                     TimerState.Idle -> SetupPane(state.entry, onEvent)
-                    is TimerState.Running, is TimerState.Paused -> ActivePane(timer, onEvent)
+                    is TimerState.Running, is TimerState.Paused -> ActivePane(timer, state.alert.autoRepeat, onEvent)
                     is TimerState.Finished -> CenteredScrollBox(Modifier.fillMaxSize()) {
                         FinishedPanel(
                             state = timer,

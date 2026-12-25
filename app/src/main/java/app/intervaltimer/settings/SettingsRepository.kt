@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class VibrationMode {
+    /** Do not vibrate the phone; rely on the alert notification (e.g. mirrored to a watch). */
+    NONE,
+
     /** Vibrate [AlertSettings.vibrationCount] pulses, then stop on its own. */
     COUNT,
 
@@ -18,7 +21,12 @@ data class AlertSettings(
     val mode: VibrationMode = VibrationMode.COUNT,
     val vibrationCount: Int = DEFAULT_COUNT,
     val sound: Boolean = false,
+    val wakeScreen: Boolean = true,
+    val autoRepeat: Boolean = false,
 ) {
+    /** Whether the phone itself produces vibration or audio output when time is up. */
+    val hasPhoneOutput: Boolean get() = mode != VibrationMode.NONE || sound
+
     companion object {
         const val DEFAULT_COUNT = 5
         const val MIN_COUNT = 1
@@ -41,6 +49,8 @@ class SettingsRepository(context: Context) {
             putString(KEY_MODE, next.mode.name)
             putInt(KEY_COUNT, next.vibrationCount)
             putBoolean(KEY_SOUND, next.sound)
+            putBoolean(KEY_WAKE_SCREEN, next.wakeScreen)
+            putBoolean(KEY_AUTO_REPEAT, next.autoRepeat)
         }
     }
 
@@ -66,12 +76,16 @@ class SettingsRepository(context: Context) {
         vibrationCount = prefs.getInt(KEY_COUNT, AlertSettings.DEFAULT_COUNT)
             .coerceIn(AlertSettings.MIN_COUNT, AlertSettings.MAX_COUNT),
         sound = prefs.getBoolean(KEY_SOUND, false),
+        wakeScreen = prefs.getBoolean(KEY_WAKE_SCREEN, true),
+        autoRepeat = prefs.getBoolean(KEY_AUTO_REPEAT, false),
     )
 
     private companion object {
         const val KEY_MODE = "alert_mode"
         const val KEY_COUNT = "vibration_count"
         const val KEY_SOUND = "alert_sound"
+        const val KEY_WAKE_SCREEN = "wake_screen"
+        const val KEY_AUTO_REPEAT = "auto_repeat"
         const val KEY_LAST_DURATION = "last_duration_ms"
         const val KEY_NOTIFICATION_PROMPTED = "notification_prompted"
         const val DEFAULT_DURATION_MS = 5 * 60_000L

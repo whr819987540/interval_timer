@@ -30,20 +30,28 @@ class Alerter(private val context: Context) {
     var isActive = false
         private set
 
-    fun start(settings: AlertSettings) {
+    fun start(settings: AlertSettings, forceCount: Boolean = false) {
         stop()
+        if (settings.wakeScreen) wakeScreen()
+        if (!settings.hasPhoneOutput) return
         isActive = true
-        wakeScreen()
+        val continuous = settings.mode == VibrationMode.CONTINUOUS && !forceCount
         val effect = when (settings.mode) {
+            VibrationMode.NONE -> null
             VibrationMode.COUNT -> VibrationEffect.createWaveform(pulseTimings(settings.vibrationCount), NO_REPEAT)
-            VibrationMode.CONTINUOUS -> VibrationEffect.createWaveform(longArrayOf(0, PULSE_ON_MS, PULSE_OFF_MS), 0)
+            VibrationMode.CONTINUOUS -> if (forceCount) {
+                VibrationEffect.createWaveform(pulseTimings(settings.vibrationCount), NO_REPEAT)
+            } else {
+                VibrationEffect.createWaveform(longArrayOf(0, PULSE_ON_MS, PULSE_OFF_MS), 0)
+            }
         }
-        vibrate(effect)
+        if (effect != null) vibrate(effect)
         if (settings.sound) playSound()
-        // Keeps the CPU awake so the auto-stop in COUNT mode and the looping sound run on time.
-        val timeout = when (settings.mode) {
-            VibrationMode.COUNT -> durationMs(settings.vibrationCount) + WAKE_LOCK_SLACK_MS
-            VibrationMode.CONTINUOUS -> CONTINUOUS_WAKE_LOCK_MS
+        // Keeps the CPU awake so the auto-stop in finite mode and the looping sound run on time.
+        val timeout = if (continuous) {
+            CONTINUOUS_WAKE_LOCK_MS
+        } else {
+            durationMs(settings.vibrationCount) + WAKE_LOCK_SLACK_MS
         }
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IntervalTimer:alert").apply {
             setReferenceCounted(false)
@@ -52,22 +60,23 @@ class Alerter(private val context: Context) {
     }
 
     /** Lets the user feel the pulse pattern from the settings screen. */
-    fun preview() {
-        if (isActive) return
+    fun preview(mode: VibrationMode = VibrationMode.COUNT) {
+        if (isActive || mode == VibrationMode.NONE) return
         vibrate(VibrationEffect.createWaveform(pulseTimings(PREVIEW_PULSES), NO_REPEAT))
     }
 
     fun stop() {
-        if (!isActive) return
-        vibrator.cancel()
-        ringtone?.stop()
-        ringtone = null
-        wakeLock?.takeIf { it.isHeld }?.release()
-        wakeLock = null
+        if (isActive) {
+            vibrator.cancel()
+            ringtone?.stop()
+            ringtone = null
+            wakeLock?.takeIf { it.isHeld }?.release()
+            wakeLock = null
+            isActive = false
+        }
         // ON_AFTER_RELEASE: the screen then stays on for the normal timeout instead of going dark at once.
         screenLock?.takeIf { it.isHeld }?.release()
         screenLock = null
-        isActive = false
     }
 
     /**

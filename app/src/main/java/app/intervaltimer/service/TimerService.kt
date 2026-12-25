@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.intervaltimer.appContainer
 import app.intervaltimer.settings.VibrationMode
+import app.intervaltimer.timer.RoundCompletedEvent
 import app.intervaltimer.timer.TimerState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,8 +32,8 @@ import kotlinx.coroutines.launch
 class TimerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val container by lazy { appContainer }
-    private var foregroundId = 0
     private var lastStartId = 0
+    private var lastHandledEventId = 0L
     private var countdownJob: Job? = null
     private var autoSilenceJob: Job? = null
 
@@ -40,6 +41,13 @@ class TimerService : Service() {
         super.onCreate()
         isRunning = true
         scope.launch { container.controller.state.collect(::render) }
+        scope.launch { container.controller.roundCompleted.collect(::onRoundCompleted) }
+        scope.launch {
+            container.settings.alert.collect {
+                val state = container.controller.state.value
+                if (state !is TimerState.Idle) updateForegroundNotification(state)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -65,12 +73,41 @@ class TimerService : Service() {
         countdownJob?.cancel()
         if (state is TimerState.Idle) {
             stopAlert()
+            container.notifications.cancelRoundAlert()
             shutDown()
             return
         }
         promote(state)
-        if (state is TimerState.Running) countdownJob = scope.launch { countDown(state) }
-        if (state is TimerState.Finished && state.alerting) startAlert() else stopAlert()
+        when (state) {
+            is TimerState.Running -> countdownJob = scope.launch { countDown(state) }
+            is TimerState.Paused -> stopAlert()
+            is TimerState.Finished -> {
+                if (state.alerting) {
+                    // Process restarted in Finished(alerting=true) without a fresh RoundCompletedEvent.
+                    if (container.controller.roundCompleted.value == null) startAlert(autoContinued = false)
+                } else {
+                    stopAlert()
+                }
+            }
+            TimerState.Idle -> Unit
+        }
+    }
+
+    private fun onRoundCompleted(event: RoundCompletedEvent?) {
+        if (event == null) {
+            container.notifications.cancelRoundAlert()
+            if (container.controller.state.value !is TimerState.Finished) stopAlert()
+            return
+        }
+        if (event.id == lastHandledEventId) return
+        lastHandledEventId = event.id
+        val settings = container.settings.alert.value
+        container.notifications.postRoundAlert(
+            event = event,
+            wakeScreen = settings.wakeScreen,
+            alerting = !event.autoContinued && settings.hasPhoneOutput,
+        )
+        startAlert(autoContinued = event.autoContinued)
     }
 
     /**
@@ -83,46 +120,52 @@ class TimerService : Service() {
             val remaining = state.endAtElapsed - SystemClock.elapsedRealtime()
             if (remaining <= 0) break
             delay((remaining - 1) % 1000 + 1)
-            if (state.endAtElapsed > SystemClock.elapsedRealtime()) updateNotification(state)
+            if (state.endAtElapsed > SystemClock.elapsedRealtime()) updateForegroundNotification(state)
         }
         container.controller.onTimeUp()
     }
 
-    private fun updateNotification(state: TimerState) {
+    private fun updateForegroundNotification(state: TimerState) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!allowed) return
-        val notifications = container.notifications
-        NotificationManagerCompat.from(this).notify(notifications.idFor(state), notifications.build(state))
+        val autoRepeat = container.settings.alert.value.autoRepeat
+        NotificationManagerCompat.from(this).notify(
+            TimerNotifications.ID_RUNNING,
+            container.notifications.buildForeground(state, autoRepeat),
+        )
     }
 
     private fun promote(state: TimerState) {
-        val notifications = container.notifications
-        val id = notifications.idFor(state)
+        val autoRepeat = container.settings.alert.value.autoRepeat
+        val notification = container.notifications.buildForeground(state, autoRepeat)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
             0
         }
         try {
-            ServiceCompat.startForeground(this, id, notifications.build(state), type)
+            ServiceCompat.startForeground(this, TimerNotifications.ID_RUNNING, notification, type)
         } catch (e: IllegalStateException) {
             // Android 12+ may refuse when the system restarts this sticky service in the
             // background. The exact alarm will start the service again when time is up.
             Log.w(TAG, "startForeground not allowed", e)
             shutDown()
-            return
         }
-        if (foregroundId != 0 && foregroundId != id) NotificationManagerCompat.from(this).cancel(foregroundId)
-        foregroundId = id
     }
 
-    private fun startAlert() {
-        val alerter = container.alerter
-        if (alerter.isActive) return
+    private fun startAlert(autoContinued: Boolean) {
+        autoSilenceJob?.cancel()
+        autoSilenceJob = null
         val settings = container.settings.alert.value
-        alerter.start(settings)
-        if (settings.mode == VibrationMode.COUNT) {
+        container.alerter.start(settings, forceCount = autoContinued)
+        if (!settings.hasPhoneOutput) return
+        if (autoContinued) {
+            autoSilenceJob = scope.launch {
+                delay(Alerter.durationMs(settings.vibrationCount))
+                stopAlert()
+            }
+        } else if (settings.mode != VibrationMode.CONTINUOUS) {
             autoSilenceJob = scope.launch {
                 delay(Alerter.durationMs(settings.vibrationCount))
                 container.controller.silence()
@@ -139,7 +182,6 @@ class TimerService : Service() {
     private fun shutDown() {
         isRunning = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        foregroundId = 0
         // Using the start id keeps the service alive if a newer start request is already queued.
         stopSelf(lastStartId)
     }

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.intervaltimer.appContainer
 import app.intervaltimer.service.Alerter
+import app.intervaltimer.service.TimerNotifications
 import app.intervaltimer.settings.AlertSettings
 import app.intervaltimer.settings.SettingsRepository
 import app.intervaltimer.settings.VibrationMode
@@ -29,6 +30,7 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val settings: SettingsRepository,
     private val alerter: Alerter,
+    private val notifications: TimerNotifications,
     private val controller: TimerController,
     private val readStatus: () -> SystemStatus,
 ) : ViewModel() {
@@ -52,9 +54,16 @@ class SettingsViewModel(
 
     fun changeCount(delta: Int) = settings.updateAlert { it.copy(vibrationCount = it.vibrationCount + delta) }
 
+    fun setAutoRepeat(enabled: Boolean) = settings.updateAlert { it.copy(autoRepeat = enabled) }
+
+    fun setWakeScreen(enabled: Boolean) = settings.updateAlert { it.copy(wakeScreen = enabled) }
+
     fun setSound(enabled: Boolean) = settings.updateAlert { it.copy(sound = enabled) }
 
-    fun preview() = alerter.preview()
+    fun preview() {
+        alerter.preview(settings.alert.value.mode)
+        notifications.postTestAlert()
+    }
 
     fun consumeNotificationPrompt(): Boolean = settings.consumeNotificationPrompt()
 
@@ -63,7 +72,12 @@ class SettingsViewModel(
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val container = app.appContainer
-                SettingsViewModel(container.settings, container.alerter, container.controller) { SystemChecks.read(app) }
+                SettingsViewModel(
+                    container.settings,
+                    container.alerter,
+                    container.notifications,
+                    container.controller,
+                ) { SystemChecks.read(app) }
             }
         }
     }

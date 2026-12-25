@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,7 +43,12 @@ private val RoundBadgeHeight = 40.dp
 
 /** Countdown in progress (running or paused): ring, digits and controls. */
 @Composable
-fun ActivePane(timer: TimerState, onEvent: (TimerEvent) -> Unit, modifier: Modifier = Modifier) {
+fun ActivePane(
+    timer: TimerState,
+    autoRepeat: Boolean,
+    onEvent: (TimerEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val running = timer is TimerState.Running
     val round = when (timer) {
         is TimerState.Running -> timer.round
@@ -63,7 +70,7 @@ fun ActivePane(timer: TimerState, onEvent: (TimerEvent) -> Unit, modifier: Modif
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Spacing.xl),
                 ) {
-                    RoundBadge(round)
+                    RoundBadge(round, autoRepeat)
                     Controls(running, onEvent)
                 }
             }
@@ -77,7 +84,7 @@ fun ActivePane(timer: TimerState, onEvent: (TimerEvent) -> Unit, modifier: Modif
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
-                RoundBadge(round)
+                RoundBadge(round, autoRepeat)
                 CountdownRing(timer, ringSize)
                 Controls(running, onEvent)
             }
@@ -133,14 +140,27 @@ private fun CountdownRing(timer: TimerState, size: Dp) {
 }
 
 @Composable
-private fun RoundBadge(round: Int) {
+private fun RoundBadge(round: Int, autoRepeat: Boolean) {
     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Text(
-            text = stringResource(R.string.round_label, round),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+        Row(
             modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-        )
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (autoRepeat) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_repeat),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(Sizes.iconSm),
+                )
+            }
+            Text(
+                text = stringResource(if (autoRepeat) R.string.round_label_auto else R.string.round_label, round),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 

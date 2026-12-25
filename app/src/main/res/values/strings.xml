@@ -19,6 +19,8 @@
     <string name="clear_field">清零</string>
     <string name="clear_field_description">清零当前项</string>
     <string name="round_label">第 %1$d 轮</string>
+    <string name="round_label_auto">第 %1$d 轮 · 自动循环</string>
+    <string name="auto_repeat_short">自动循环</string>
     <string name="total_label">共 %1$s</string>
     <string name="paused">已暂停</string>
     <string name="notifications_off_banner">通知未开启：锁屏时将无法查看和重置计时</string>
@@ -45,27 +47,38 @@
     <string name="channel_running">倒计时进行中</string>
     <string name="channel_running_desc">显示剩余时间，并提供暂停、重新计时、停止等操作</string>
     <string name="channel_alert">时间到提醒</string>
-    <string name="channel_alert_desc">倒计时结束时提醒，可在锁屏直接重置</string>
+    <string name="channel_alert_desc">每轮倒计时结束时推送提醒，支持锁屏重置与手表等穿戴设备同步</string>
     <string name="notif_running_title">剩余 %1$s</string>
     <string name="notif_paused_title">已暂停 · 剩余 %1$s</string>
     <string name="notif_round_total">第 %1$d 轮 · 设定 %2$s</string>
+    <string name="notif_round_total_auto">第 %1$d 轮 · 自动循环 · 设定 %2$s</string>
     <string name="notif_done_title">时间到 · 第 %1$d 轮完成</string>
     <string name="notif_done_text">设定 %1$s · 点「重置」开始第 %2$d 轮</string>
+    <string name="notif_auto_done_title">第 %1$d 轮时间到</string>
+    <string name="notif_auto_done_text">设定 %1$s · 已自动开始第 %2$d 轮</string>
+    <string name="notif_test_title">测试提醒</string>
+    <string name="notif_test_text">如果手表振动并收到此消息，说明手表推送已生效</string>
 
     <!-- Settings -->
     <string name="section_alert">到点提醒</string>
-    <string name="alert_mode">提醒方式</string>
+    <string name="alert_mode">手机振动</string>
+    <string name="mode_none">不振动</string>
     <string name="mode_count">振动几下</string>
     <string name="mode_continuous">持续振动</string>
-    <string name="mode_count_desc">振动指定次数后自动停止，计时停在「时间到」，等你重置开始下一轮。</string>
-    <string name="mode_continuous_desc">一直振动，直到你点「重置」「关闭提醒」或「停止计时」。</string>
+    <string name="mode_none_desc">手机不振动，仅发送提醒通知（适合配合手表等穿戴设备振动提醒）。</string>
+    <string name="mode_count_desc">手机振动指定次数后自动停止；未开自动循环时停在「时间到」等你重置。</string>
+    <string name="mode_continuous_desc">手机一直振动，直到你点「重置」「关闭提醒」或「停止计时」（开启自动循环时按指定次数自动停止）。</string>
     <string name="vibration_count">振动次数</string>
     <string name="count_value">%1$d 次</string>
     <string name="decrease">减少</string>
     <string name="increase">增加</string>
+    <string name="auto_repeat">自动循环下一轮</string>
+    <string name="auto_repeat_desc">时间到后自动开始下一轮倒计时，无需手动重置；适合手表间歇提醒</string>
+    <string name="wake_screen">时间到亮屏</string>
+    <string name="wake_screen_desc">点亮手机屏幕并弹出锁屏提醒；若仅靠手表接收推送，建议关闭</string>
     <string name="sound">同时响铃</string>
-    <string name="sound_desc">使用系统默认闹钟铃声，与振动同时停止</string>
-    <string name="preview_desc">试一下振动的节奏（3 下）</string>
+    <string name="sound_desc">使用系统默认闹钟铃声，与提醒同时停止</string>
+    <string name="preview_desc">发送测试通知（可测手表推送），并预览手机振动</string>
     <string name="preview">试一下</string>
 
     <string name="section_background">后台与锁屏</string>
@@ -83,7 +96,7 @@
     <string name="status_on">已开启</string>
     <string name="status_off">未开启</string>
     <string name="fix">去开启</string>
-    <string name="vendor_hint">部分国产系统（如 HyperOS/MIUI、HarmonyOS/EMUI、ColorOS、OriginOS）有额外限制：\n· 计时被清理：在应用详情中允许「自启动」「后台运行」，并在最近任务里锁定本应用；\n· 锁屏看不到通知：在通知管理中打开本应用的「锁屏通知」；\n· 时间到不弹出锁屏提醒页：在应用权限中允许「锁屏显示」「后台弹出界面」。</string>
+    <string name="vendor_hint">部分国产系统（如 HyperOS/MIUI、HarmonyOS/EMUI、ColorOS、OriginOS）与手表配套 App 有额外限制：\n· 计时被清理：在应用详情中允许「自启动」「后台运行」，并在最近任务里锁定本应用；\n· 锁屏看不到通知：在通知管理中打开本应用的「锁屏通知」；\n· 时间到不弹出锁屏提醒页：在应用权限中允许「锁屏显示」「后台弹出界面」；\n· 手表收不到推送：在华为运动健康等配套 App 中开启本应用的「消息通知」，并关闭「使用手机时静音」；若仅需手表提醒，可在上方设为「不振动」并关闭「时间到亮屏」。</string>
     <string name="open_app_details">打开应用详情</string>
     <string name="version_label">版本 %1$s</string>
 </resources>

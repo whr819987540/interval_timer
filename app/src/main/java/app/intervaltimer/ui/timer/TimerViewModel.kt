@@ -36,6 +36,7 @@ sealed interface TimerEvent {
     data object Backspace : TimerEvent
     data object ClearField : TimerEvent
     data class Preset(val ms: Long) : TimerEvent
+    data object ToggleAutoRepeat : TimerEvent
     data object Start : TimerEvent
     data object Pause : TimerEvent
     data object Resume : TimerEvent
@@ -75,6 +76,7 @@ class TimerViewModel(
             TimerEvent.Backspace -> updateEntry { it.backspace() }
             TimerEvent.ClearField -> updateEntry { it.clearField() }
             is TimerEvent.Preset -> updateEntry { DurationEntry.fromMillis(event.ms, it.selected) }
+            TimerEvent.ToggleAutoRepeat -> settings.updateAlert { it.copy(autoRepeat = !it.autoRepeat) }
             TimerEvent.Start -> controller.start(currentEntry.totalMs)
             TimerEvent.Pause -> controller.pause()
             TimerEvent.Resume -> controller.resume()

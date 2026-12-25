@@ -8,6 +8,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Emitted each time a countdown round reaches zero so [TimerService] can post a fresh alert. */
+data class RoundCompletedEvent(
+    val id: Long,
+    val completedRound: Int,
+    val totalMs: Long,
+    val autoContinued: Boolean,
+)
+
 /**
  * Single entry point for changing the timer. UI, notification actions, the alarm receiver and the
  * service all call into this class; [TimerService] observes [state] and renders it.
@@ -22,9 +30,16 @@ class TimerController(
     private val _state = MutableStateFlow(store.load())
     val state: StateFlow<TimerState> = _state.asStateFlow()
 
+    private val _roundCompleted = MutableStateFlow<RoundCompletedEvent?>(null)
+    val roundCompleted: StateFlow<RoundCompletedEvent?> = _roundCompleted.asStateFlow()
+
+    private var nextEventId = 0L
+
+    @Synchronized
     fun start(totalMs: Long) {
         if (totalMs <= 0) return
         settings.lastDurationMs = totalMs
+        _roundCompleted.value = null
         transition { TimerMachine.start(it, totalMs, clock()) }
     }
 
@@ -32,13 +47,42 @@ class TimerController(
 
     fun resume() = transition { TimerMachine.resume(it, clock()) }
 
-    fun restart() = transition { TimerMachine.restart(it, clock()) }
+    @Synchronized
+    fun restart() {
+        _roundCompleted.value = null
+        transition { TimerMachine.restart(it, clock()) }
+    }
 
-    fun stop() = transition { TimerMachine.stop(it) }
+    @Synchronized
+    fun stop() {
+        _roundCompleted.value = null
+        transition { TimerMachine.stop(it) }
+    }
 
     fun silence() = transition { TimerMachine.silence(it) }
 
-    fun onTimeUp() = transition { TimerMachine.timeUp(it, clock()) }
+    @Synchronized
+    fun onTimeUp() {
+        val current = _state.value
+        if (current !is TimerState.Running) return
+        val now = clock()
+        if (!TimerMachine.isDue(current, now)) return
+        val alert = settings.alert.value
+        val next = TimerMachine.timeUp(
+            state = current,
+            now = now,
+            autoRepeat = alert.autoRepeat,
+            alerting = alert.hasPhoneOutput,
+        )
+        if (next == current) return
+        _roundCompleted.value = RoundCompletedEvent(
+            id = ++nextEventId,
+            completedRound = current.round,
+            totalMs = current.totalMs,
+            autoContinued = alert.autoRepeat,
+        )
+        applyState(next)
+    }
 
     /** AlarmManager callback. Re-arms when it fires early (RTC vs. elapsed-time skew). */
     fun onAlarmFired() {
@@ -64,6 +108,10 @@ class TimerController(
         val old = _state.value
         val new = reduce(old)
         if (new == old) return
+        applyState(new)
+    }
+
+    private fun applyState(new: TimerState) {
         _state.value = new
         store.save(new)
         if (new is TimerState.Running) scheduler.schedule(new) else scheduler.cancel()

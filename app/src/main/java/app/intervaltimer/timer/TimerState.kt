@@ -48,9 +48,18 @@ object TimerMachine {
         TimerState.Idle -> state
     }
 
-    fun timeUp(state: TimerState, now: Long): TimerState =
+    fun timeUp(
+        state: TimerState,
+        now: Long,
+        autoRepeat: Boolean = false,
+        alerting: Boolean = true,
+    ): TimerState =
         if (state is TimerState.Running && isDue(state, now)) {
-            TimerState.Finished(state.totalMs, state.round, alerting = true)
+            if (autoRepeat) {
+                TimerState.Running(state.totalMs, now + state.totalMs, state.round + 1)
+            } else {
+                TimerState.Finished(state.totalMs, state.round, alerting = alerting)
+            }
         } else {
             state
         }
