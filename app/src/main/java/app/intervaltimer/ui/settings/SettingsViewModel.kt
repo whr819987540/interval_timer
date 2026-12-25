@@ -59,6 +59,10 @@ class SettingsViewModel(
 
     fun setPushRepeat(mode: PushRepeatMode) = settings.updateAlert { it.copy(pushRepeat = mode) }
 
+    fun changePushRepeatCount(delta: Int) = settings.updateAlert { it.copy(pushRepeatCount = it.pushRepeatCount + delta) }
+
+    fun changePushRepeatInterval(delta: Int) = settings.updateAlert { it.copy(pushRepeatIntervalSec = it.pushRepeatIntervalSec + delta) }
+
     fun setWakeScreen(enabled: Boolean) = settings.updateAlert { it.copy(wakeScreen = enabled) }
 
     fun setSound(enabled: Boolean) = settings.updateAlert { it.copy(sound = enabled) }

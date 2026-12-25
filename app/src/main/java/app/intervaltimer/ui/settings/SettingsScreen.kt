@@ -80,6 +80,8 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(f
         onCountChange = viewModel::changeCount,
         onAutoRepeatChange = viewModel::setAutoRepeat,
         onPushRepeatChange = viewModel::setPushRepeat,
+        onPushRepeatCountChange = viewModel::changePushRepeatCount,
+        onPushRepeatIntervalChange = viewModel::changePushRepeatInterval,
         onWakeScreenChange = viewModel::setWakeScreen,
         onSoundChange = viewModel::setSound,
         onPreview = viewModel::preview,
@@ -101,6 +103,8 @@ fun SettingsScreen(
     onCountChange: (Int) -> Unit,
     onAutoRepeatChange: (Boolean) -> Unit,
     onPushRepeatChange: (PushRepeatMode) -> Unit,
+    onPushRepeatCountChange: (Int) -> Unit,
+    onPushRepeatIntervalChange: (Int) -> Unit,
     onWakeScreenChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
     onPreview: () -> Unit,
@@ -144,6 +148,8 @@ fun SettingsScreen(
                     onCountChange = onCountChange,
                     onAutoRepeatChange = onAutoRepeatChange,
                     onPushRepeatChange = onPushRepeatChange,
+                    onPushRepeatCountChange = onPushRepeatCountChange,
+                    onPushRepeatIntervalChange = onPushRepeatIntervalChange,
                     onWakeScreenChange = onWakeScreenChange,
                     onSoundChange = onSoundChange,
                     onPreview = onPreview,
@@ -214,6 +220,8 @@ private fun AlertCard(
     onCountChange: (Int) -> Unit,
     onAutoRepeatChange: (Boolean) -> Unit,
     onPushRepeatChange: (PushRepeatMode) -> Unit,
+    onPushRepeatCountChange: (Int) -> Unit,
+    onPushRepeatIntervalChange: (Int) -> Unit,
     onWakeScreenChange: (Boolean) -> Unit,
     onSoundChange: (Boolean) -> Unit,
     onPreview: () -> Unit,
@@ -253,7 +261,13 @@ private fun AlertCard(
         )
         if (alert.mode == VibrationMode.COUNT) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            CountStepper(alert.vibrationCount, onCountChange)
+            ValueStepper(
+                label = stringResource(R.string.vibration_count),
+                valueText = stringResource(R.string.count_value, alert.vibrationCount),
+                canDecrease = alert.vibrationCount > AlertSettings.MIN_COUNT,
+                canIncrease = alert.vibrationCount < AlertSettings.MAX_COUNT,
+                onChange = onCountChange,
+            )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SwitchRow(
@@ -270,7 +284,7 @@ private fun AlertCard(
         )
         val pushModes = listOf(
             PushRepeatMode.ONCE to R.string.push_repeat_once,
-            PushRepeatMode.BURST to R.string.push_repeat_burst,
+            PushRepeatMode.COUNT to R.string.push_repeat_count,
             PushRepeatMode.CONTINUOUS to R.string.push_repeat_continuous,
         )
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -285,16 +299,44 @@ private fun AlertCard(
             }
         }
         val pushDesc = when (alert.pushRepeat) {
-            PushRepeatMode.ONCE -> R.string.push_repeat_once_desc
-            PushRepeatMode.BURST -> R.string.push_repeat_burst_desc
-            PushRepeatMode.CONTINUOUS -> R.string.push_repeat_continuous_desc
+            PushRepeatMode.ONCE -> stringResource(R.string.push_repeat_once_desc)
+            PushRepeatMode.COUNT -> stringResource(
+                R.string.push_repeat_count_desc,
+                alert.pushRepeatIntervalSec,
+                alert.pushRepeatCount,
+            )
+            PushRepeatMode.CONTINUOUS -> stringResource(
+                R.string.push_repeat_continuous_desc,
+                alert.pushRepeatIntervalSec,
+                alert.pushRepeatCount,
+            )
         }
         Text(
-            text = stringResource(pushDesc),
+            text = pushDesc,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.sm, bottom = Spacing.md),
         )
+        if (alert.pushRepeat == PushRepeatMode.COUNT || (alert.pushRepeat == PushRepeatMode.CONTINUOUS && alert.autoRepeat)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ValueStepper(
+                label = stringResource(R.string.push_repeat_count_label),
+                valueText = stringResource(R.string.count_value, alert.pushRepeatCount),
+                canDecrease = alert.pushRepeatCount > AlertSettings.MIN_PUSH_COUNT,
+                canIncrease = alert.pushRepeatCount < AlertSettings.MAX_PUSH_COUNT,
+                onChange = onPushRepeatCountChange,
+            )
+        }
+        if (alert.pushRepeat != PushRepeatMode.ONCE) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ValueStepper(
+                label = stringResource(R.string.push_repeat_interval_label),
+                valueText = stringResource(R.string.seconds_value, alert.pushRepeatIntervalSec),
+                canDecrease = alert.pushRepeatIntervalSec > AlertSettings.MIN_PUSH_INTERVAL_SEC,
+                canIncrease = alert.pushRepeatIntervalSec < AlertSettings.MAX_PUSH_INTERVAL_SEC,
+                onChange = onPushRepeatIntervalChange,
+            )
+        }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SwitchRow(
             title = R.string.wake_screen,
@@ -354,26 +396,32 @@ private fun SwitchRow(title: Int, description: Int, checked: Boolean, onCheckedC
 }
 
 @Composable
-private fun CountStepper(count: Int, onCountChange: (Int) -> Unit) {
+private fun ValueStepper(
+    label: String,
+    valueText: String,
+    canDecrease: Boolean,
+    canIncrease: Boolean,
+    onChange: (Int) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.vibration_count), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        FilledTonalIconButton(onClick = { onCountChange(-1) }, enabled = count > AlertSettings.MIN_COUNT) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        FilledTonalIconButton(onClick = { onChange(-1) }, enabled = canDecrease) {
             Icon(painterResource(R.drawable.ic_remove), contentDescription = stringResource(R.string.decrease))
         }
         Text(
-            text = stringResource(R.string.count_value, count),
+            text = valueText,
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .widthIn(min = 64.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
-        FilledTonalIconButton(onClick = { onCountChange(1) }, enabled = count < AlertSettings.MAX_COUNT) {
+        FilledTonalIconButton(onClick = { onChange(1) }, enabled = canIncrease) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.increase))
         }
     }

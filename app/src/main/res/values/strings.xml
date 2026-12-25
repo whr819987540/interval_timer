@@ -32,8 +32,6 @@
     <string name="action_resume">继续</string>
     <string name="action_restart_round">重新计时</string>
     <string name="action_reset">重置</string>
-    <string name="action_watch_reply">回复重置</string>
-    <string name="action_watch_reply_hint">回复任意内容重置，回复「停止」结束</string>
     <string name="action_silence">关闭提醒</string>
     <string name="action_stop">停止</string>
     <string name="action_stop_timer">停止计时</string>
@@ -60,7 +58,7 @@
     <string name="notif_auto_done_text">设定 %1$s · 已自动开始第 %2$d 轮</string>
     <string name="notif_repeat_suffix"> · 第 %1$d 次提醒</string>
     <string name="notif_test_title">测试提醒</string>
-    <string name="notif_test_text">若手表振动并显示回复入口，说明推送与快捷重置均已生效</string>
+    <string name="notif_test_text">如果手表振动并收到此消息，说明手表推送已生效</string>
 
     <!-- Settings -->
     <string name="section_alert">到点提醒</string>
@@ -79,11 +77,14 @@
     <string name="auto_repeat_desc">时间到后自动开始下一轮倒计时，无需手动重置；适合手表间歇提醒</string>
     <string name="push_repeat_title">手表通知连振</string>
     <string name="push_repeat_once">推 1 次</string>
-    <string name="push_repeat_burst">连推 3 次</string>
+    <string name="push_repeat_count">连推几次</string>
     <string name="push_repeat_continuous">持续重推</string>
     <string name="push_repeat_once_desc">每轮到点发 1 条提醒通知，手表振动一次。</string>
-    <string name="push_repeat_burst_desc">到点后每隔 4 秒重发一次，共 3 次，让手表连续振动 3 下。</string>
-    <string name="push_repeat_continuous_desc">手动模式下每隔 4 秒重发一次（最多约 2 分钟），直到你重置、关闭提醒或停止；自动循环时连推 3 次。</string>
+    <string name="push_repeat_count_desc">到点后每隔 %1$d 秒重发一次，共 %2$d 次，让手表连续振动。</string>
+    <string name="push_repeat_continuous_desc">手动模式下每隔 %1$d 秒重发一次（最多 30 次），直到你重置、关闭提醒或停止；自动循环时连推 %2$d 次。</string>
+    <string name="push_repeat_count_label">推送次数</string>
+    <string name="push_repeat_interval_label">推送间隔</string>
+    <string name="seconds_value">%1$d 秒</string>
     <string name="wake_screen">时间到亮屏</string>
     <string name="wake_screen_desc">点亮手机屏幕并弹出锁屏提醒；若仅靠手表接收推送，建议关闭</string>
     <string name="sound">同时响铃</string>

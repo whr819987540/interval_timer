@@ -111,7 +111,9 @@ class ScreenshotTest {
                     mode = VibrationMode.NONE,
                     wakeScreen = false,
                     autoRepeat = true,
-                    pushRepeat = PushRepeatMode.BURST,
+                    pushRepeat = PushRepeatMode.COUNT,
+                    pushRepeatCount = 5,
+                    pushRepeatIntervalSec = 3,
                 ),
             ),
         )
@@ -133,6 +135,8 @@ class ScreenshotTest {
         onCountChange = {},
         onAutoRepeatChange = {},
         onPushRepeatChange = {},
+        onPushRepeatCountChange = {},
+        onPushRepeatIntervalChange = {},
         onWakeScreenChange = {},
         onSoundChange = {},
         onPreview = {},
@@ -147,6 +151,6 @@ class ScreenshotTest {
     private companion object {
         val PHONE = DeviceConfig.PIXEL_5
         val SMALL_PHONE = DeviceConfig.NEXUS_5
-        val TALL_PHONE = DeviceConfig.PIXEL_5.copy(screenHeight = 5200)
+        val TALL_PHONE = DeviceConfig.PIXEL_5.copy(screenHeight = 5600)
     }
 }

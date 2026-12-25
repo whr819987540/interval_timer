@@ -188,13 +188,15 @@ class TimerService : Service() {
         val settings = container.settings.alert.value
         val totalPushes = when (settings.pushRepeat) {
             PushRepeatMode.ONCE -> 1
-            PushRepeatMode.BURST -> BURST_PUSH_COUNT
-            PushRepeatMode.CONTINUOUS -> if (event.autoContinued) BURST_PUSH_COUNT else MAX_CONTINUOUS_PUSH_COUNT
+            PushRepeatMode.COUNT -> settings.pushRepeatCount
+            PushRepeatMode.CONTINUOUS -> if (event.autoContinued) settings.pushRepeatCount else MAX_CONTINUOUS_PUSH_COUNT
         }
         if (totalPushes <= 1) return
 
+        val intervalMs = settings.pushRepeatIntervalSec * 1_000L
         // Keep CPU awake between repeated pushes while the phone screen is off.
-        val timeoutMs = totalPushes * PUSH_REPEAT_INTERVAL_MS + PUSH_WAKE_LOCK_SLACK_MS
+        val timeoutMs = ((totalPushes - 1) * intervalMs + PUSH_WAKE_LOCK_SLACK_MS)
+            .coerceAtMost(MAX_PUSH_WAKE_LOCK_MS)
         val powerManager = getSystemService(PowerManager::class.java)
         pushWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IntervalTimer:pushRepeat").apply {
             setReferenceCounted(false)
@@ -203,7 +205,7 @@ class TimerService : Service() {
         pushRepeatJob = scope.launch {
             try {
                 for (pulse in 2..totalPushes) {
-                    delay(PUSH_REPEAT_INTERVAL_MS)
+                    delay(intervalMs)
                     val current = container.controller.state.value
                     val keepGoing = if (event.autoContinued) {
                         current is TimerState.Running
@@ -258,9 +260,8 @@ class TimerService : Service() {
 
     companion object {
         private const val TAG = "TimerService"
-        private const val PUSH_REPEAT_INTERVAL_MS = 4_000L
         private const val PUSH_WAKE_LOCK_SLACK_MS = 5_000L
-        private const val BURST_PUSH_COUNT = 3
+        private const val MAX_PUSH_WAKE_LOCK_MS = 30 * 60_000L
         private const val MAX_CONTINUOUS_PUSH_COUNT = 30
 
         @Volatile

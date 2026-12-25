@@ -21,10 +21,10 @@ enum class PushRepeatMode {
     /** Post one notification when a round finishes. */
     ONCE,
 
-    /** Re-post a fresh notification 3 times (every 4 s) so a mirrored watch vibrates multiple times. */
-    BURST,
+    /** Re-post a fresh notification [AlertSettings.pushRepeatCount] times so a watch vibrates multiple times. */
+    COUNT,
 
-    /** Keep re-posting every 4 s (up to a safety cap) until reset/silenced/stopped in manual mode. */
+    /** Keep re-posting every [AlertSettings.pushRepeatIntervalSec] s (up to a safety cap) until reset/silenced/stopped. */
     CONTINUOUS,
 }
 
@@ -35,6 +35,8 @@ data class AlertSettings(
     val wakeScreen: Boolean = true,
     val autoRepeat: Boolean = false,
     val pushRepeat: PushRepeatMode = PushRepeatMode.ONCE,
+    val pushRepeatCount: Int = DEFAULT_PUSH_COUNT,
+    val pushRepeatIntervalSec: Int = DEFAULT_PUSH_INTERVAL_SEC,
 ) {
     /** Whether the phone itself produces vibration or audio output when time is up. */
     val hasPhoneOutput: Boolean get() = mode != VibrationMode.NONE || sound
@@ -46,6 +48,12 @@ data class AlertSettings(
         const val DEFAULT_COUNT = 5
         const val MIN_COUNT = 1
         const val MAX_COUNT = 30
+        const val DEFAULT_PUSH_COUNT = 3
+        const val MIN_PUSH_COUNT = 2
+        const val MAX_PUSH_COUNT = 20
+        const val DEFAULT_PUSH_INTERVAL_SEC = 4
+        const val MIN_PUSH_INTERVAL_SEC = 2
+        const val MAX_PUSH_INTERVAL_SEC = 30
     }
 }
 
@@ -57,7 +65,14 @@ class SettingsRepository(context: Context) {
 
     fun updateAlert(transform: (AlertSettings) -> AlertSettings) {
         val next = transform(_alert.value).let {
-            it.copy(vibrationCount = it.vibrationCount.coerceIn(AlertSettings.MIN_COUNT, AlertSettings.MAX_COUNT))
+            it.copy(
+                vibrationCount = it.vibrationCount.coerceIn(AlertSettings.MIN_COUNT, AlertSettings.MAX_COUNT),
+                pushRepeatCount = it.pushRepeatCount.coerceIn(AlertSettings.MIN_PUSH_COUNT, AlertSettings.MAX_PUSH_COUNT),
+                pushRepeatIntervalSec = it.pushRepeatIntervalSec.coerceIn(
+                    AlertSettings.MIN_PUSH_INTERVAL_SEC,
+                    AlertSettings.MAX_PUSH_INTERVAL_SEC,
+                ),
+            )
         }
         _alert.value = next
         prefs.edit {
@@ -67,6 +82,8 @@ class SettingsRepository(context: Context) {
             putBoolean(KEY_WAKE_SCREEN, next.wakeScreen)
             putBoolean(KEY_AUTO_REPEAT, next.autoRepeat)
             putString(KEY_PUSH_REPEAT, next.pushRepeat.name)
+            putInt(KEY_PUSH_REPEAT_COUNT, next.pushRepeatCount)
+            putInt(KEY_PUSH_REPEAT_INTERVAL_SEC, next.pushRepeatIntervalSec)
         }
     }
 
@@ -94,8 +111,14 @@ class SettingsRepository(context: Context) {
         sound = prefs.getBoolean(KEY_SOUND, false),
         wakeScreen = prefs.getBoolean(KEY_WAKE_SCREEN, true),
         autoRepeat = prefs.getBoolean(KEY_AUTO_REPEAT, false),
-        pushRepeat = PushRepeatMode.entries.firstOrNull { it.name == prefs.getString(KEY_PUSH_REPEAT, null) }
-            ?: PushRepeatMode.ONCE,
+        pushRepeat = when (val raw = prefs.getString(KEY_PUSH_REPEAT, null)) {
+            "BURST" -> PushRepeatMode.COUNT
+            else -> PushRepeatMode.entries.firstOrNull { it.name == raw } ?: PushRepeatMode.ONCE
+        },
+        pushRepeatCount = prefs.getInt(KEY_PUSH_REPEAT_COUNT, AlertSettings.DEFAULT_PUSH_COUNT)
+            .coerceIn(AlertSettings.MIN_PUSH_COUNT, AlertSettings.MAX_PUSH_COUNT),
+        pushRepeatIntervalSec = prefs.getInt(KEY_PUSH_REPEAT_INTERVAL_SEC, AlertSettings.DEFAULT_PUSH_INTERVAL_SEC)
+            .coerceIn(AlertSettings.MIN_PUSH_INTERVAL_SEC, AlertSettings.MAX_PUSH_INTERVAL_SEC),
     )
 
     private companion object {
@@ -105,6 +128,8 @@ class SettingsRepository(context: Context) {
         const val KEY_WAKE_SCREEN = "wake_screen"
         const val KEY_AUTO_REPEAT = "auto_repeat"
         const val KEY_PUSH_REPEAT = "push_repeat"
+        const val KEY_PUSH_REPEAT_COUNT = "push_repeat_count"
+        const val KEY_PUSH_REPEAT_INTERVAL_SEC = "push_repeat_interval_sec"
         const val KEY_LAST_DURATION = "last_duration_ms"
         const val KEY_NOTIFICATION_PROMPTED = "notification_prompted"
         const val DEFAULT_DURATION_MS = 5 * 60_000L
